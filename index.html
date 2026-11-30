@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive RAG Dashboard</title>
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- Top Metrics Navigation Bar -->
+    <nav class="top-nav">
+        <div class="metric">
+            <i class="ri-file-text-line"></i>
+            <span>Documents loaded: <strong id="top-docs">0</strong></span>
+        </div>
+        <div class="metric">
+            <i class="ri-database-2-line"></i>
+            <span>Chunks indexed: <strong id="top-chunks">0</strong></span>
+        </div>
+        <div class="metric">
+            <i class="ri-chat-3-line"></i>
+            <span>Queries answered: <strong id="top-queries">0</strong></span>
+        </div>
+        <div class="metric">
+            <i class="ri-time-line"></i>
+            <span>Avg response time: <strong id="top-time">0.0s</strong></span>
+        </div>
+    </nav>
+
+    <div class="app-layout">
+        
+        <!-- Sidebar exactly like Figure 4.1 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-box">
+                    <i class="ri-braces-line"></i>
+                </div>
+                <div class="logo-text">
+                    <h2>Adaptive RAG</h2>
+                    <span>Self-correcting pipeline</span>
+                </div>
+            </div>
+
+            <div class="nav-menu">
+                <button class="nav-item active" data-tab="chat-tab"><i class="ri-chat-1-line"></i> Chat</button>
+                <button class="nav-item" data-tab="dashboard-tab"><i class="ri-bar-chart-box-line"></i> Dashboard</button>
+                <button class="nav-item" data-tab="documents-tab"><i class="ri-file-list-3-line"></i> Documents</button>
+                <button class="nav-item" data-tab="pipeline-tab"><i class="ri-git-merge-line"></i> Pipeline</button>
+                <button class="nav-item" data-tab="settings-tab"><i class="ri-settings-3-line"></i> Settings</button>
+            </div>
+
+            <!-- "HOW IT WORKS" section from Figure 4.1 -->
+            <div class="sidebar-section">
+                <h4 class="section-title">HOW IT WORKS</h4>
+                <div class="step-list">
+                    <div class="step">
+                        <i class="ri-search-line"></i>
+                        <div>
+                            <strong>Retrieve</strong>
+                            <span>Search document chun...</span>
+                        </div>
+                        <i class="ri-arrow-right-line arrow-faded"></i>
+                    </div>
+                    <div class="step">
+                        <i class="ri-file-paper-line"></i>
+                        <div>
+                            <strong>Grade</strong>
+                            <span>Evaluate relevance</span>
+                        </div>
+                        <i class="ri-arrow-right-line arrow-faded"></i>
+                    </div>
+                    <div class="step">
+                        <i class="ri-pencil-line"></i>
+                        <div>
+                            <strong>Rewrite</strong>
+                            <span>Refine the query</span>
+                        </div>
+                        <i class="ri-arrow-right-line arrow-faded"></i>
+                    </div>
+                    <div class="step">
+                        <i class="ri-magic-line"></i>
+                        <div>
+                            <strong>Generate</strong>
+                            <span>Produce the answer</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="toggle-row">
+                    <span>Show reasoning</span>
+                    <label class="switch">
+                        <input type="checkbox" id="toggle-reasoning" checked>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- "DOCUMENTS" section from Figure 4.1 -->
+            <div class="sidebar-section">
+                <h4 class="section-title">DOCUMENTS <i class="ri-upload-2-line pull-right" title="Go to Documents Tab" onclick="document.querySelector('[data-tab=\'documents-tab\']').click()"></i></h4>
+                <div class="sidebar-doc-list" id="sidebar-doc-list">
+                    <!-- Dynamic docs go here -->
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- API Key Modal Overlay -->
+            <div id="api-key-modal" class="modal show">
+                <div class="modal-content">
+                    <h3>API Configuration Required</h3>
+                    <p>Enter your Google Gemini API key to activate the serverless RAG pipeline.</p>
+                    <input type="password" id="api-key-input" placeholder="AIzaSy...">
+                    <button id="save-api-key" class="btn btn-blue">Start System</button>
+                </div>
+            </div>
+
+            <!-- CHAT VIEW (Figure 4.1) -->
+            <section id="chat-tab" class="view-panel active">
+                <div class="chat-header">
+                    <div class="agent-title">
+                        <div class="status-dot"></div>
+                        <h3>Adaptive RAG Agent</h3>
+                    </div>
+                    <span>Ask questions about your uploaded documents. The self-correcting pipeline ensures accurate, context-aware answers.</span>
+                </div>
+                
+                <div class="chat-wrapper" id="chat-history">
+                    <!-- Default message -->
+                </div>
+                
+                <div class="chat-input-box">
+                    <input type="text" id="chat-input" placeholder="Ask me anything...">
+                    <button id="send-btn" class="send-icon"><i class="ri-send-plane-fill"></i></button>
+                    <div id="chat-mic-btn" class="input-mic"><i class="ri-mic-line"></i></div>
+                </div>
+            </section>
+
+            <!-- DASHBOARD VIEW (Figure 4.2) -->
+            <section id="dashboard-tab" class="view-panel hidden">
+                <div class="panel-header">
+                    <h2>Dashboard</h2>
+                    <p>Monitor your RAG pipeline performance and usage</p>
+                </div>
+                
+                <div class="metrics-card-grid">
+                    <div class="metric-block">
+                        <i class="ri-chat-1-line icon-blue"></i>
+                        <h3 id="dash-queries">0</h3>
+                        <span>Total Queries</span>
+                        <small class="trend positive">+0 today</small>
+                    </div>
+                    <div class="metric-block">
+                        <i class="ri-file-list-3-line icon-blue"></i>
+                        <h3 id="dash-docs">0</h3>
+                        <span>Documents</span>
+                        <small class="trend">0 MB total</small>
+                    </div>
+                    <div class="metric-block">
+                        <i class="ri-database-2-line icon-blue"></i>
+                        <h3 id="dash-chunks">0</h3>
+                        <span>Chunks Indexed</span>
+                        <small class="trend positive">Avg 0/doc</small>
+                    </div>
+                    <div class="metric-block">
+                        <i class="ri-time-line icon-blue"></i>
+                        <h3 id="dash-time">0.0s</h3>
+                        <span>Avg Response</span>
+                        <small class="trend positive">Fast</small>
+                    </div>
+                </div>
+
+                <div class="charts-row">
+                    <!-- Empty mock charts for structure -->
+                    <div class="chart-box flex-2">
+                        <h4>Query Volume (7 days)</h4>
+                        <div class="mock-chart">No visual data generated yet.</div>
+                    </div>
+                    <div class="chart-box flex-1">
+                        <h4>Pipeline Breakdown</h4>
+                        <div class="progress-bars">
+                            <div class="p-bar"><label>Direct Answers</label> <span>0%</span> <div class="track"><div class="fill" style="width:0%"></div></div></div>
+                            <div class="p-bar"><label>Required Rewrite</label> <span>0%</span> <div class="track"><div class="fill orange" style="width:0%"></div></div></div>
+                            <div class="p-bar"><label>Failed Retrieval</label> <span>0%</span> <div class="track"><div class="fill red" style="width:0%"></div></div></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DOCUMENTS VIEW (Figure 4.3) -->
+            <section id="documents-tab" class="view-panel hidden">
+                <div class="panel-header">
+                    <h2>Documents</h2>
+                    <p>Manage your uploaded documents and indexed chunks</p>
+                </div>
+
+                <div class="doc-metrics-row">
+                    <div class="d-metric"><i class="ri-file-text-line"></i> <div><h4 id="manage-docs-total">0</h4><span>Total Documents</span></div></div>
+                    <div class="d-metric"><i class="ri-hard-drive-2-line"></i> <div><h4 id="manage-size-total">0.0 MB</h4><span>Total Size</span></div></div>
+                    <div class="d-metric"><i class="ri-filter-3-line"></i> <div><h4 id="manage-chunks-total">0</h4><span>Total Chunks</span></div></div>
+                </div>
+                
+                <!-- Fixed Native Upload Trigger via Label -->
+                <input type="file" id="file-input" accept=".pdf" hidden multiple>
+                <label for="file-input" class="upload-dropzone" id="drop-zone">
+                    <i class="ri-upload-2-line"></i>
+                    <h3>Drop files here or click to upload</h3>
+                    <p>Supports PDF and TXT files up to 10MB</p>
+                </label>
+
+                <div class="search-bar">
+                    <i class="ri-search-line"></i>
+                    <input type="text" id="doc-search-input" placeholder="Search documents...">
+                </div>
+
+                <div class="documents-manager-list" id="main-doc-list">
+                    <!-- Doc items mapped here -->
+                </div>
+            </section>
+
+            <!-- PIPELINE VIEW (Figure 4.4 - Visual Placeholder) -->
+            <section id="pipeline-tab" class="view-panel hidden">
+                <div class="panel-header split">
+                    <div>
+                        <h2>Pipeline Visualizer</h2>
+                        <p>Watch the self-correcting RAG pipeline in action</p>
+                    </div>
+                    <button id="btn-pipeline-reset" class="btn btn-border"><i class="ri-refresh-line"></i> Reset</button>
+                    <button id="btn-pipeline-run" class="btn btn-blue"><i class="ri-play-fill"></i> Run Simulation</button>
+                </div>
+                <div class="pipeline-graph">
+                    <!-- Graphical Nodes -->
+                    <div class="node-box"><i class="ri-search-line"></i> <strong>Retrieve</strong></div>
+                    <i class="ri-arrow-right-line"></i>
+                    <div class="node-box"><i class="ri-file-paper-line"></i> <strong>Grade</strong></div>
+                    <i class="ri-arrow-right-line"></i>
+                    <div class="node-box"><i class="ri-pencil-line"></i> <strong>Rewrite</strong></div>
+                    <i class="ri-arrow-right-line"></i>
+                    <div class="node-box"><i class="ri-magic-line"></i> <strong>Generate</strong></div>
+                </div>
+                <div class="pipeline-log">
+                    <h4>Execution Log</h4>
+                    <p>Click "Run Simulation" to see the pipeline execute...</p>
+                </div>
+                <div class="progress-track text-right">0%</div>
+            </section>
+
+            <!-- SETTINGS VIEW (Figure 4.5) -->
+            <section id="settings-tab" class="view-panel hidden">
+                <div class="settings-grid">
+                    
+                    <div class="settings-card">
+                        <div class="s-header"><i class="ri-key-2-line"></i> API Configuration</div>
+                        <label>Google Gemini API Key</label>
+                        <input type="password" id="settings-api-key" placeholder="•••••••••••••••••••••••••••••">
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="s-header"><i class="ri-cpu-line"></i> Model Selection</div>
+                        <div class="pill-group">
+                            <button class="pill active">gemini-pro</button>
+                            <button class="pill">gemini-pro-vision</button>
+                            <button class="pill">gemini-ultra</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="s-header"><i class="ri-file-copy-2-line"></i> Chunking Parameters</div>
+                        
+                        <div class="slider-group">
+                            <label>Chunk Size (tokens)</label>
+                            <div class="range-display">
+                                <span id="chunk-size-val">1000</span>
+                                <input type="range" id="settings-chunk-size" min="200" max="2000" value="1000">
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Chunk Overlap (tokens)</label>
+                            <div class="range-display">
+                                <span id="chunk-overlap-val">50</span>
+                                <input type="range" id="settings-overlap" min="0" max="200" value="50">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="s-header"><i class="ri-equalizer-line"></i> Pipeline Settings</div>
+                        
+                        <div class="slider-group">
+                            <label>Top-K Results</label>
+                            <div class="range-display">
+                                <span id="topk-val">4</span>
+                                <input type="range" id="settings-top-k" min="1" max="10" value="4">
+                            </div>
+                        </div>
+
+                        <div class="toggle-row inline-toggle">
+                            <span>Auto-rewrite failed queries</span>
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-autorewrite" checked>
+                                <span class="slider round"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button id="update-settings" class="btn btn-blue">Save Configuration</button>
+                    <span id="settings-save-msg" style="color:#00d2ff; margin-left:15px; display:none;">Saved!</span>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
